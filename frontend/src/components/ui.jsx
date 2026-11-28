@@ -15,41 +15,46 @@ const categoryStyle = {
   Programación: {
     Icon: CodeXml,
     className: "cover-code",
-    label: "CONSTRUYE ALGO INCREÍBLE",
-    code: "<hello world />",
+    mark: "{ }",
+    label: "Código y desarrollo",
   },
   Diseño: {
     Icon: Palette,
     className: "cover-design",
-    label: "DA FORMA A TUS IDEAS",
-    code: "Make it matter.",
+    mark: "Aa",
+    label: "Forma y composición",
   },
   Idiomas: {
     Icon: Languages,
     className: "cover-language",
-    label: "ABRE NUEVAS CONVERSACIONES",
-    code: "Hello, world!",
+    mark: "En",
+    label: "Lenguaje y conversación",
   },
 };
 export function CourseCover({ course, large = false }) {
   const style = categoryStyle[course.categoria] || {
     Icon: Layers,
     className: "cover-code",
-    label: "APRENDE ALGO NUEVO",
-    code: "Start something.",
+    mark: "01",
+    label: course.categoria,
   };
   const Icon = style.Icon;
   return (
     <div
-      className={`course-cover ${style.className} ${large ? "cover-large" : ""}`}
+      className={
+        "course-cover " + style.className + (large ? " cover-large" : "")
+      }
+      aria-hidden="true"
     >
-      <div className="cover-grid" />
-      <span className="cover-label">{style.label}</span>
-      <div className="cover-graphic">
-        <span>{style.code}</span>
-        <Icon size={large ? 64 : 42} strokeWidth={1.5} />
+      <div className="cover-editorial-top">
+        <span>{course.categoria}</span>
+        <Icon size={19} strokeWidth={1.5} />
       </div>
-      <span className="cover-level">{course.nivel}</span>
+      <div className="cover-editorial-mark">{style.mark}</div>
+      <div className="cover-editorial-bottom">
+        <span>{style.label}</span>
+        <span>{course.nivel}</span>
+      </div>
     </div>
   );
 }
@@ -118,7 +123,7 @@ export function ProgressBar({ value, label, completed = false }) {
 }
 export function PageHeading({ eyebrow, title, description, action }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
+    <header className="hero page-heading" data-enter data-enter-whole>
       <div>
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h1 className="page-title">{title}</h1>
@@ -127,14 +132,10 @@ export function PageHeading({ eyebrow, title, description, action }) {
         )}
       </div>
       {action}
-    </div>
+    </header>
   );
 }
-export function EmptyState({
-  title = "Un nuevo comienzo",
-  description,
-  action,
-}) {
+export function EmptyState({ title = "Sin resultados", description, action }) {
   return (
     <div className="empty-state">
       <div className="empty-illustration">
@@ -153,7 +154,7 @@ export function EmptyState({
 }
 export function CourseCard({ course }) {
   return (
-    <article className="catalog-card">
+    <article className="catalog-card card">
       <Link to={"/cursos/" + course.id} tabIndex={-1} aria-hidden="true">
         <CourseCover course={course} />
       </Link>
@@ -161,16 +162,18 @@ export function CourseCard({ course }) {
         <span className="mb-2 text-xs font-semibold text-indigo-600">
           {course.categoria}
         </span>
-        <h2 className="text-lg font-bold leading-7 tracking-tight">
+        <h3 className="course-card-title">
           <Link
             className="transition-colors hover:text-indigo-600"
             to={"/cursos/" + course.id}
           >
             {course.titulo}
           </Link>
-        </h2>
-        <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">
-          {course.descripcion}
+        </h3>
+        <p className="course-card-description">
+          {course.descripcion?.length > 150
+            ? course.descripcion.slice(0, 150).replace(/\s+\S*$/, "") + "…"
+            : course.descripcion}
         </p>
         <div className="mt-5 flex items-center gap-2 text-sm text-slate-500">
           <Avatar small name={course.instructor_nombre || "Instructor"} />
@@ -181,10 +184,7 @@ export function CourseCard({ course }) {
             <BookOpen size={14} />
             {course.total_lecciones ?? course.lecciones?.length ?? 0} lecciones
           </span>
-          <Link
-            className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-600"
-            to={"/cursos/" + course.id}
-          >
+          <Link className="course-card-link" to={"/cursos/" + course.id}>
             Ver curso
             <ArrowUpRight size={16} />
           </Link>
@@ -197,7 +197,7 @@ export function PaginationControl({ data, onPage }) {
   const pages = Math.max(1, Math.ceil(data.total / data.limit));
   return (
     <nav
-      className="mt-9 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-6"
+      className="mt-9 flex flex-wrap items-center justify-between gap-4 pt-6"
       aria-label="Paginación"
     >
       <p className="text-sm text-slate-500">{data.total} cursos encontrados</p>

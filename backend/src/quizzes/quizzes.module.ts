@@ -1,3 +1,5 @@
+import { SequelizeModule } from '@nestjs/sequelize';
+import { QuestionEntity } from './entities/question.entity';
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { CoursesModule } from '../courses/courses.module';
@@ -8,7 +10,13 @@ import { QuizzesRepository } from './quizzes.repository';
 import { QuizzesService } from './quizzes.service';
 
 @Module({
-  imports: [AuthModule, CoursesModule, LessonsModule, InscriptionsModule],
+  imports: [
+    SequelizeModule.forFeature([QuestionEntity]),
+    AuthModule,
+    CoursesModule,
+    LessonsModule,
+    InscriptionsModule,
+  ],
   controllers: [QuizzesController],
   providers: [QuizzesRepository, QuizzesService],
   exports: [QuizzesRepository, QuizzesService],

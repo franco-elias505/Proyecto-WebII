@@ -1,3 +1,5 @@
+import { SequelizeModule } from '@nestjs/sequelize';
+import { ProgressEntity } from './entities/progress.entity';
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { CoursesModule } from '../courses/courses.module';
@@ -7,7 +9,13 @@ import { ProgressController } from './progress.controller';
 import { ProgressService } from './progress.service';
 
 @Module({
-  imports: [AuthModule, CoursesModule, LessonsModule, InscriptionsModule],
+  imports: [
+    SequelizeModule.forFeature([ProgressEntity]),
+    AuthModule,
+    CoursesModule,
+    LessonsModule,
+    InscriptionsModule,
+  ],
   controllers: [ProgressController],
   providers: [ProgressService],
   exports: [ProgressService],

@@ -5,12 +5,17 @@ import { AuthController } from './auth.controller';
 import { AuthRepository } from './auth.repository';
 import { AuthService } from './auth.service';
 import { AuthGuard } from './auth.guard';
+import { ConfigService } from '@nestjs/config';
+import { SequelizeModule } from '@nestjs/sequelize';
+import { UserEntity } from '../users/entities/user.entity';
 
 @Module({
   imports: [
+    SequelizeModule.forFeature([UserEntity]),
     JwtModule.registerAsync({
-      useFactory: () => {
-        const secret = process.env.JWT_SECRET;
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const secret = config.get<string>('JWT_SECRET');
         if (!secret || Buffer.byteLength(secret) < 32) {
           throw new Error('Configura JWT_SECRET con al menos 32 bytes.');
         }

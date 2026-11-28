@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Archive,
+  BarChart3,
   ArrowRight,
   BookOpen,
   Eye,
@@ -12,7 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { useResource } from "../hooks/useResource";
-import { api } from "../services/api";
+import { changeCourseState } from "../services/CourseService";
 import { ErrorNotice, RemoteState } from "../components/RemoteState";
 import {
   CourseCover,
@@ -33,9 +34,10 @@ export default function InstructorCoursesPage() {
     setBusy(course.id);
     setError(null);
     try {
-      await api.patch("/cursos/" + course.id + "/estado", {
-        estado: course.estado === "publicado" ? "archivado" : "publicado",
-      });
+      await changeCourseState(
+        course.id,
+        course.estado === "publicado" ? "archivado" : "publicado",
+      );
       courses.reload();
     } catch (error) {
       setError(error);
@@ -47,8 +49,8 @@ export default function InstructorCoursesPage() {
     <>
       <PageHeading
         eyebrow="ESPACIO DEL INSTRUCTOR"
-        title="Comparte lo que sabes."
-        description="Dale forma a tus ideas y acompaña a otros en su siguiente paso."
+        title="Mis cursos"
+        description="Gestiona el contenido, las lecciones y la publicación de tus cursos."
         action={
           <Link className="btn btn-primary" to="/instructor/cursos/nuevo">
             <Plus size={17} />
@@ -89,8 +91,8 @@ export default function InstructorCoursesPage() {
           <>
             {!courses.data.data.length ? (
               <EmptyState
-                title="Toda gran idea empieza en borrador"
-                description="Comparte una habilidad, una pasión o algo que te hubiera gustado aprender antes."
+                title="Todavía no tienes cursos"
+                description="Crea un curso y añade sus lecciones antes de publicarlo."
                 action={
                   <Link
                     className="btn btn-primary"
@@ -133,13 +135,20 @@ export default function InstructorCoursesPage() {
                         <span className="flex items-center gap-1.5">
                           <FileText size={13} />
                           {course.estado === "borrador"
-                            ? "Tu próxima idea en construcción"
+                            ? "Curso en preparación"
                             : course.estado === "archivado"
                               ? "Conservado para tus estudiantes"
                               : "Disponible en el catálogo"}
                         </span>
                       </div>
                       <div className="mt-5 flex flex-wrap items-center gap-2">
+                        <Link
+                          className="btn btn-outline-secondary btn-sm"
+                          to={"/instructor/cursos/" + course.id + "/analiticas"}
+                        >
+                          <BarChart3 size={14} />
+                          Ver analíticas
+                        </Link>
                         <Link
                           className="btn btn-outline-secondary btn-sm"
                           to={"/instructor/cursos/" + course.id + "/editar"}

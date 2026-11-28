@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api } from "../services/api";
+import { createLesson, updateLesson } from "../services/LessonService";
 import { ErrorNotice } from "./RemoteState";
 
 export default function LessonForm({ lesson, courseId, onSaved, onCancel }) {
@@ -34,8 +34,8 @@ export default function LessonForm({ lesson, courseId, onSaved, onCancel }) {
     setBusy(true);
     try {
       const result = lesson
-        ? await api.put("/lecciones/" + lesson.id, data)
-        : await api.post("/cursos/" + courseId + "/lecciones", data);
+        ? await updateLesson(lesson.id, data)
+        : await createLesson(courseId, data);
       onSaved(result);
     } catch (error) {
       setError(error);

@@ -1,15 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { QueryTypes, Transaction } from 'sequelize';
-import { sequelize } from '../config/db.config';
+import { QueryTypes, Transaction, Sequelize } from 'sequelize';
+import { InjectConnection } from '@nestjs/sequelize';
 
 @Injectable()
 export class DatabaseRepository {
+  constructor(@InjectConnection() private readonly connection: Sequelize) {}
   select<T extends object>(
     sql: string,
     bind: Record<string, unknown> = {},
     transaction?: Transaction,
   ): Promise<T[]> {
-    return sequelize.query<T>(sql, {
+    return this.connection.query<T>(sql, {
       bind,
       transaction,
       type: QueryTypes.SELECT,
@@ -21,11 +22,11 @@ export class DatabaseRepository {
     bind: Record<string, unknown> = {},
     transaction?: Transaction,
   ): Promise<void> {
-    await sequelize.query(sql, { bind, transaction });
+    await this.connection.query(sql, { bind, transaction });
   }
 
   transaction<T>(work: (transaction: Transaction) => Promise<T>) {
-    return sequelize.transaction(work);
+    return this.connection.transaction(work);
   }
 
   async refreshCourseProgress(courseId: number, transaction: Transaction) {

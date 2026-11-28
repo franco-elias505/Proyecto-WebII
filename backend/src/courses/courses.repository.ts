@@ -1,8 +1,10 @@
+import { InjectModel } from '@nestjs/sequelize';
+import { CourseEntity } from './entities/course.entity';
 import { Injectable } from '@nestjs/common';
 import type { Transaction } from 'sequelize';
 import { CatalogDto } from '../common/request.dto';
 import { DatabaseRepository } from '../database/database.repository';
-import { CourseDto } from './courses.dto';
+import { CourseDto } from './dto/courses.dto';
 
 export type Course = {
   id: number;
@@ -30,7 +32,10 @@ export type Lesson = {
 
 @Injectable()
 export class CoursesRepository {
-  constructor(private readonly db: DatabaseRepository) {}
+  constructor(
+    private readonly db: DatabaseRepository,
+    @InjectModel(CourseEntity) private readonly courses: typeof CourseEntity,
+  ) {}
 
   async categories() {
     const rows = await this.db.select<{ categoria: string }>(
@@ -81,7 +86,6 @@ export class CoursesRepository {
         limit: query.limit,
         offset: (query.page - 1) * query.limit,
       };
-      // The window total and rows come from one statement and one snapshot.
       const rows = await this.db.select<Course & { total: string }>(
         `SELECT c.*, u.nombre AS instructor_nombre,
            (SELECT count(*)::integer FROM lecciones l WHERE l.curso_id = c.id) AS total_lecciones,
@@ -110,49 +114,39 @@ export class CoursesRepository {
   }
 
   async create(data: CourseDto, instructorId: number) {
-    const [course] = await this.db.select<Course>(
-      `WITH creado AS (
-         INSERT INTO cursos (titulo, descripcion, categoria, nivel, instructor_id)
-         VALUES ($titulo, $descripcion, $categoria, $nivel, $instructorId) RETURNING *
-       ) SELECT * FROM creado`,
-      {
-        titulo: data.titulo,
-        descripcion: data.descripcion,
-        categoria: data.categoria,
-        nivel: data.nivel,
-        instructorId,
-      },
-    );
-    return course;
+    const course = await this.courses.create({
+      titulo: data.titulo,
+      descripcion: data.descripcion,
+      categoria: data.categoria,
+      nivel: data.nivel,
+      instructor_id: instructorId,
+    });
+    return course.get({ plain: true });
   }
 
   async update(id: number, data: CourseDto, transaction: Transaction) {
-    const [course] = await this.db.select<Course>(
-      `WITH actualizado AS (
-         UPDATE cursos SET titulo = $titulo, descripcion = $descripcion,
-           categoria = $categoria, nivel = $nivel WHERE id = $id RETURNING *
-       ) SELECT * FROM actualizado`,
+    const [, courses] = await this.courses.update(
       {
-        id,
         titulo: data.titulo,
         descripcion: data.descripcion,
         categoria: data.categoria,
         nivel: data.nivel,
       },
-      transaction,
+      { where: { id }, transaction, returning: true },
     );
-    return course;
+    return courses[0].get({ plain: true });
   }
 
-  async state(id: number, estado: string, transaction: Transaction) {
-    const [course] = await this.db.select<Course>(
-      `WITH actualizado AS (
-         UPDATE cursos SET estado = $estado WHERE id = $id RETURNING *
-       ) SELECT * FROM actualizado`,
-      { id, estado },
-      transaction,
+  async state(
+    id: number,
+    estado: CourseEntity['estado'],
+    transaction: Transaction,
+  ) {
+    const [, courses] = await this.courses.update(
+      { estado },
+      { where: { id }, transaction, returning: true },
     );
-    return course;
+    return courses[0].get({ plain: true });
   }
 
   async hasEnrollments(id: number, transaction: Transaction) {
@@ -164,11 +158,7 @@ export class CoursesRepository {
     return result.existe;
   }
 
-  remove(id: number, transaction: Transaction) {
-    return this.db.execute(
-      'DELETE FROM cursos WHERE id = $id',
-      { id },
-      transaction,
-    );
+  async remove(id: number, transaction: Transaction) {
+    await this.courses.destroy({ where: { id }, transaction });
   }
 }

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Chivo Variable", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   --color-brand-600: #4f46e5;
 }
 @layer base {

@@ -1,7 +1,9 @@
+import { InjectModel } from '@nestjs/sequelize';
+import { QuestionEntity } from './entities/question.entity';
 import { Injectable } from '@nestjs/common';
 import type { Transaction } from 'sequelize';
 import { DatabaseRepository } from '../database/database.repository';
-import { CreateQuestionDto } from './quizzes.dto';
+import { CreateQuestionDto } from './dto/quizzes.dto';
 
 export type PublicQuestion = {
   id: number;
@@ -26,90 +28,73 @@ export type LessonProgress = {
 
 @Injectable()
 export class QuizzesRepository {
-  constructor(private readonly db: DatabaseRepository) {}
+  constructor(
+    private readonly db: DatabaseRepository,
+    @InjectModel(QuestionEntity)
+    private readonly questions: typeof QuestionEntity,
+  ) {}
 
-  findPublicQuestions(lessonId: number, transaction?: Transaction) {
-    return this.db.select<PublicQuestion>(
-      `SELECT id, leccion_id, enunciado, opciones
-       FROM preguntas
-       WHERE leccion_id = $lessonId
-       ORDER BY id`,
-      { lessonId },
+  findPublicQuestions(
+    lessonId: number,
+    transaction?: Transaction,
+  ): Promise<PublicQuestion[]> {
+    return this.questions.findAll({
+      where: { leccion_id: lessonId },
+      attributes: ['id', 'leccion_id', 'enunciado', 'opciones'],
+      order: [['id', 'ASC']],
+      raw: true,
       transaction,
-    );
+    });
   }
-
-  findQuestionsWithAnswers(lessonId: number, transaction?: Transaction) {
-    return this.db.select<FullQuestion>(
-      `SELECT id, leccion_id, enunciado, opciones, indice_correcto
-       FROM preguntas
-       WHERE leccion_id = $lessonId
-       ORDER BY id`,
-      { lessonId },
+  findQuestionsWithAnswers(
+    lessonId: number,
+    transaction?: Transaction,
+  ): Promise<FullQuestion[]> {
+    return this.questions.unscoped().findAll({
+      where: { leccion_id: lessonId },
+      order: [['id', 'ASC']],
+      raw: true,
       transaction,
-    );
+    });
   }
-
-  async findQuestionById(id: number, transaction?: Transaction) {
-    const [question] = await this.db.select<FullQuestion>(
-      `SELECT id, leccion_id, enunciado, opciones, indice_correcto
-       FROM preguntas
-       WHERE id = $id`,
-      { id },
-      transaction,
-    );
-    return question;
+  findQuestionById(id: number, transaction?: Transaction) {
+    return this.questions.unscoped().findByPk(id, { transaction, raw: true });
   }
-
   async createQuestion(
     lessonId: number,
     data: CreateQuestionDto,
     transaction?: Transaction,
   ): Promise<FullQuestion> {
-    const [question] = await this.db.select<FullQuestion>(
-      `INSERT INTO preguntas (leccion_id, enunciado, opciones, indice_correcto)
-       VALUES ($lessonId, $enunciado, $opciones, $indice_correcto)
-       RETURNING id, leccion_id, enunciado, opciones, indice_correcto`,
+    const question = await this.questions.create(
       {
-        lessonId,
         enunciado: data.enunciado,
         opciones: data.opciones,
         indice_correcto: data.indice_correcto,
+        leccion_id: lessonId,
       },
-      transaction,
+      { transaction },
     );
-    return question;
+    return question.get({ plain: true });
   }
-
   async updateQuestion(
     id: number,
     data: CreateQuestionDto,
     transaction?: Transaction,
   ): Promise<FullQuestion> {
-    const [updated] = await this.db.select<FullQuestion>(
-      `UPDATE preguntas
-       SET enunciado = $enunciado,
-           opciones = $opciones,
-           indice_correcto = $indice_correcto
-       WHERE id = $id
-       RETURNING id, leccion_id, enunciado, opciones, indice_correcto`,
-      {
-        id,
-        enunciado: data.enunciado,
-        opciones: data.opciones,
-        indice_correcto: data.indice_correcto,
-      },
-      transaction,
-    );
-    return updated;
+    const [, questions] = await this.questions
+      .unscoped()
+      .update(
+        {
+          enunciado: data.enunciado,
+          opciones: data.opciones,
+          indice_correcto: data.indice_correcto,
+        },
+        { where: { id }, returning: true, transaction },
+      );
+    return questions[0].get({ plain: true });
   }
-
   async deleteQuestion(id: number, transaction?: Transaction) {
-    await this.db.execute(
-      'DELETE FROM preguntas WHERE id = $id',
-      { id },
-      transaction,
-    );
+    await this.questions.destroy({ where: { id }, transaction });
   }
 
   async getProgress(

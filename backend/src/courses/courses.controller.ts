@@ -20,7 +20,7 @@ import {
 } from '../auth/auth.guard';
 import type { SessionUser } from '../auth/auth.guard';
 import { CatalogDto, IdParams } from '../common/request.dto';
-import { CourseDto, CourseStateDto } from './courses.dto';
+import { CourseDto, CourseStateDto } from './dto/courses.dto';
 import { CoursesService } from './courses.service';
 
 @ApiTags('Cursos')

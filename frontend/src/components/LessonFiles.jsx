@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { api } from "../services/api";
+import {
+  uploadLessonFile,
+  deleteLessonFile,
+  downloadLessonFile,
+} from "../services/LessonService";
 import { useResource } from "../hooks/useResource";
 import { ErrorNotice, RemoteState } from "./RemoteState";
 
@@ -12,9 +16,9 @@ export function FileList({ lessonId, files, editable = false, onChanged }) {
     setBusy(true);
     try {
       if (remove) {
-        await api.delete(`/lecciones/${lessonId}/archivos/${file.id}`);
+        await deleteLessonFile(lessonId, file.id);
         onChanged();
-      } else await api.download(lessonId, file);
+      } else await downloadLessonFile(lessonId, file);
     } catch (error) {
       setError(error);
     } finally {
@@ -72,10 +76,7 @@ export default function LessonFiles({ lessonId }) {
     setBusy(true);
     setError(null);
     try {
-      await api.post(
-        "/lecciones/" + lessonId + "/archivos",
-        new FormData(form),
-      );
+      await uploadLessonFile(lessonId, new FormData(form));
       form.reset();
       lesson.reload();
     } catch (error) {

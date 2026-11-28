@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useResource } from "../hooks/useResource";
-import { api } from "../services/api";
+import { enrollInCourse } from "../services/EnrollmentService";
 
 import { RemoteState, ErrorNotice } from "../components/RemoteState";
 import { Avatar, Badge, CourseCover } from "../components/ui";
@@ -36,7 +36,7 @@ export default function CourseDetailPage() {
     try {
       setEnrolling(true);
       setEnrollError(null);
-      await api.post("/cursos/" + id + "/inscribirme");
+      await enrollInCourse(id);
       lessons.reload();
       course.reload();
     } catch (err) {
@@ -47,9 +47,8 @@ export default function CourseDetailPage() {
   };
   const enrolled = !!lessons.data && !lessons.loading && !lessons.error;
   const nextLesson =
-    lessons.data?.find(
-      (l) => l.tipo === "contenido" && !l.bloqueada && !l.completada,
-    ) ?? lessons.data?.find((l) => l.tipo === "contenido" && !l.bloqueada);
+    lessons.data?.find((l) => !l.bloqueada && !l.completada) ??
+    lessons.data?.find((l) => !l.bloqueada);
   return (
     <RemoteState resource={course}>
       {course.data && (
@@ -111,7 +110,7 @@ export default function CourseDetailPage() {
                   <div>
                     <h3 className="text-sm font-semibold">Paso a paso</h3>
                     <p className="mt-1 text-xs leading-5 text-slate-500">
-                      Cada idea construye sobre la anterior.
+                      Completa cada lección para desbloquear la siguiente.
                     </p>
                   </div>
                 </div>
@@ -168,16 +167,14 @@ export default function CourseDetailPage() {
                               : "Video / Lectura"}
                           </span>
                         </div>
-                        {status &&
-                          !status.bloqueada &&
-                          lesson.tipo === "contenido" && (
-                            <Link
-                              className="text-xs font-semibold text-indigo-600"
-                              to={"/lecciones/" + lesson.id}
-                            >
-                              {status.completada ? "Repasar" : "Abrir"}
-                            </Link>
-                          )}
+                        {status && !status.bloqueada && (
+                          <Link
+                            className="text-xs font-semibold text-indigo-600"
+                            to={"/lecciones/" + lesson.id}
+                          >
+                            {status.completada ? "Repasar" : "Abrir"}
+                          </Link>
+                        )}
                       </div>
                     );
                   })}
@@ -187,9 +184,9 @@ export default function CourseDetailPage() {
             <aside className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:sticky lg:top-28">
               <CourseCover course={course.data} />
               <div className="p-6">
-                <h2 className="text-xl font-bold">Tu próximo paso está aquí</h2>
+                <h2 className="text-xl font-bold">Acceso al curso</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-500">
-                  Haz espacio para aprender algo que te inspire.
+                  Inscríbete para acceder al contenido y guardar tu progreso.
                 </p>
                 <ErrorNotice
                   error={lessons.error?.status === 403 ? null : lessons.error}
@@ -228,19 +225,23 @@ export default function CourseDetailPage() {
                       disabled={enrolling}
                       onClick={handleEnroll}
                     >
-                      {enrolling ? "Inscribiendo..." : "Inscribirme en este curso"}
+                      {enrolling
+                        ? "Inscribiendo..."
+                        : "Inscribirme en este curso"}
                       <ArrowRight size={16} />
                     </button>
                     {enrollError && (
                       <p className="text-xs text-rose-500">{enrollError}</p>
                     )}
                     <p className="text-xs text-slate-500">
-                      Inscríbete gratis para acceder a todo el temario y cuestionarios.
+                      Inscríbete gratis para acceder a todo el temario y
+                      cuestionarios.
                     </p>
                   </div>
                 ) : (
                   <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
-                    Completa los requisitos anteriores para acceder al siguiente contenido.
+                    Completa los requisitos anteriores para acceder al siguiente
+                    contenido.
                   </p>
                 )}
                 <div className="mt-6 space-y-3 border-t border-slate-100 pt-5 text-xs text-slate-500">

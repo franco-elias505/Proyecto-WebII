@@ -5,15 +5,14 @@ La interfaz utiliza Tailwind CSS y Lucide Icons y consulta los datos de la API.
 
 ## Alcance
 
-Se incluyen autenticación, catálogo y detalle de cursos, gestión de cursos del
-instructor, edición y orden de lecciones, lectura de contenido y archivos adjuntos.
-Las vistas de perfil, inscripción, cuestionarios, progreso y analíticas quedan
-fuera de esta entrega y corresponden a la pareja de proyecto.
+La aplicación incluye los módulos completos de autenticación y perfil, cursos,
+lecciones y archivos, inscripción y progreso, cuestionarios y panel del instructor.
+Todas las pantallas usan la API y PostgreSQL.
 
-Las tablas originales se conservan. El acceso secuencial a las lecciones consulta
-las inscripciones y el progreso persistidos en PostgreSQL. El editor permite
-crear la estructura de una lección de cuestionario; las preguntas y su evaluación
-se integrarán desde el módulo correspondiente.
+El estudiante puede inscribirse, completar lecturas y rendir cuestionarios (máximo
+3 intentos, conservando la mejor nota). El acceso se valida en el servidor. El
+instructor administra sus cursos y preguntas y consulta sus métricas reales.
+El perfil permite editar el nombre; correo y rol se muestran como solo lectura.
 
 ## Preparar la base y cargar datos
 
@@ -39,8 +38,8 @@ npm run start:dev
 - 15 lecciones con lecturas y estructura de cuestionarios.
 - 9 inscripciones y sus estados de progreso para probar el acceso secuencial.
 
-Las inscripciones y el progreso son datos iniciales de prueba; no agregan rutas
-ni pantallas de esos módulos. El seed usa una transacción, evita duplicados al
+Las inscripciones y el progreso del seed permiten recorrer las pantallas con
+distintos estados iniciales. El seed usa una transacción, evita duplicados al
 repetirlo y conserva las cuentas, contraseñas, cursos e inscripciones existentes.
 
 Todas las cuentas nuevas del seed usan la contraseña **`MiniAula123!`**:
@@ -117,7 +116,8 @@ el estado con la mejor nota guardada.
 
 El campo multipart `archivo` se procesa en el backend mediante
 `express-fileupload`, después de comprobar autenticación y propietario. Se admite
-un archivo por solicitud, hasta 25 MB: PDF, PNG, JPEG, MP4 o WebM. Se comprueban
+un archivo por solicitud, hasta 25 MB inclusive (26 214 400 bytes): PDF, PNG,
+JPEG, MP4 o WebM. Se comprueban
 el tipo declarado, la firma, el tamaño y que la lección sea de contenido.
 
 Los archivos se guardan con nombres UUID en `backend/uploads` o `UPLOAD_DIR`.
@@ -172,5 +172,106 @@ npm run test:integration
 ```
 
 La integración crea datos temporales y los elimina al terminar. Verifica permisos,
-catálogo, edición, publicación, orden, bloqueo secuencial y subida, descarga y
-eliminación de archivos.
+catálogo, edición, publicación, orden, archivos protegidos, perfil, preguntas,
+inscripción duplicada concurrente, bloqueo secuencial, tres intentos simultáneos,
+mejor nota y métricas reales del instructor.
+
+## Recorrido de los módulos
+
+- **Estudiante:** entra al catálogo, abre un curso y pulsa Inscribirme. En Mis
+  cursos puedes Empezar, Continuar o Repasar. Marca las lecturas como completadas
+  para habilitar la siguiente lección. Los cuestionarios muestran nota, aprobación,
+  mejor nota y los intentos restantes, también después de recargar la página.
+- **Instructor:** en Mis cursos abre Editar curso. Crea una lección de tipo
+  Cuestionario y guarda. Vuelve a editarla para agregar, editar o eliminar preguntas,
+  sus opciones y la respuesta correcta. La nota mínima se configura en esa lección.
+- **Panel:** pulsa Ver analíticas en un curso propio. Muestra inscritos, avance
+  promedio, promedio de mejores notas de cuestionarios intentados, estudiantes que
+  terminaron y el mayor grupo detenido en una lección. Sin notas se muestra Sin notas.
+- **Perfil:** menú del avatar → Mi perfil. El nombre actualizado se conserva en
+  PostgreSQL y se refleja en la sesión.
+
+Rutas adicionales documentadas en Swagger:
+
+- `GET / PUT /api/users/me`.
+- `POST /api/cursos/:id/inscripcion` (`/inscribirme` sigue disponible).
+- `GET /api/inscripciones/mias` (también `/estudiante/cursos`).
+- `GET /api/cursos/:id/inscripcion` y `GET /api/cursos/:id/progreso`.
+- `POST /api/lecciones/:id/completar`.
+- `GET /api/lecciones/:id/cuestionario`.
+- `POST /api/lecciones/:id/intentos` (también `/cuestionario/responder`).
+- `GET / POST /api/lecciones/:id/preguntas`, `PUT / DELETE /api/preguntas/:id`.
+- `GET /api/instructor/cursos/:id/resumen`.
+
+Las preguntas con la respuesta correcta solo se entregan al instructor dueño para
+su edición. El estudiante recibe enunciado y opciones; la calificación se realiza
+en el servidor. Cada envío válido consume un intento incluso si ya había aprobado.
+Los envíos incompletos o con opciones inválidas no consumen intentos. No se permite
+cancelar una inscripción con intentos registrados para evitar reiniciar el límite.
+Las operaciones de inscripción y avance se serializan con el bloqueo del curso.
+
+La retención mide estudiantes que tienen habilitada cada lección según su progreso
+actual; no representa un registro de visitas. La mayor caída se calcula entre las
+lecciones habilitadas sucesivas y, en la última, contra quienes la completaron.
+Los promedios usan todas las lecciones actuales y las mejores notas persistidas;
+no se inventan calificaciones para estudiantes que aún no rindieron.
+
+La API incluye Helmet, CORS para el frontend y registro de solicitudes con Morgan.
+Las contraseñas y los tokens no se incluyen en esos logs. El frontend conserva el
+acceso a cursos archivados desde Mis cursos para quienes ya están inscritos.
+
+## Organización del frontend
+
+La navegación sigue como guía el ejemplo del docente:
+[practicareact](https://github.com/jmacboy/ing-web-2-2026-2/tree/main/practicareact).
+
+- `routes/RouterConfig.jsx`: rutas públicas, de sesión y por rol.
+- `routes/AuthenticatedRoute.jsx`: comprueba sesión y rol antes de renderizar.
+- `routes/NavigationHandler.jsx` y `config/navigationRef.js`: permiten navegar
+  desde el cliente HTTP cuando la API responde 401.
+- `config/axiosClient.js`: instancia Axios con `VITE_API_URL`, token Bearer,
+  normalización de errores, cancelación y cierre de la sesión que expiró.
+- `services/TokenService.js`: acceso centralizado al token y al usuario guardados.
+- `services/*Service.js`: operaciones de autenticación, cursos, lecciones,
+  inscripciones, preguntas y perfil. Los componentes no hacen peticiones directas.
+- `components/Navbar.jsx` y `config/menuItems.js`: menú compartido según el rol,
+  enlaces activos y navegación móvil.
+
+La raíz lleva al catálogo si no hay sesión y al espacio del rol si la hay.
+El login conserva la ruta solicitada (incluidos filtros y anclas), evita destinos
+externos y respeta los permisos del rol. Logout y expiración reemplazan la entrada
+de navegación. Las rutas desconocidas muestran una página de no encontrado.
+
+Las pruebas del cliente y de los destinos de navegación se ejecutan desde
+`frontend` con `npm test`.
+
+## Organización del backend
+
+La estructura toma como guía el ejemplo
+[nestapi del docente](https://github.com/jmacboy/ing-web-2-2026-2/tree/main/nestapi).
+Su integración de entidades y repositorios se aplica aquí con Sequelize y PostgreSQL.
+
+- Los controladores, servicios y repositorios están agrupados por dominio.
+  Los DTOs con validación y los modelos de las tablas se organizan en `dto/`
+  y `entities/` dentro de sus módulos.
+- `ConfigModule` carga el `.env` de la raíz y `ConfigService` suministra las
+  opciones de PostgreSQL, JWT, CORS, puerto y almacenamiento de adjuntos.
+- `DatabaseModule` configura `SequelizeModule.forRootAsync`. Cada dominio registra
+  sus modelos con `forFeature`; los repositorios reciben `@InjectModel` y la
+  conexión para consultas transaccionales se obtiene con `@InjectConnection`.
+- Los CRUD de usuarios, cursos, lecciones, inscripciones y preguntas utilizan los
+  modelos. El SQL parametrizado de listados, retención, reordenamiento y avance
+  conserva las consultas específicas de PostgreSQL y comparte la misma transacción.
+- Los controladores delegan en servicios. Guards, validación y el filtro global
+  mantienen los permisos por rol/propietario y el formato de errores de la API.
+
+Los modelos mapean las tablas existentes. `synchronize: false` evita que el ORM
+modifique el esquema; las migraciones siguen definiendo índices, claves foráneas
+y restricciones, incluidas las relaciones compuestas del progreso.
+Los modelos omiten por defecto `password_hash` e `indice_correcto`; su uso explícito
+queda limitado a autenticación y edición/calificación de cuestionarios.
+
+La conexión de la app es administrada y cerrada por Nest. Los scripts de migración
+y seed usan una conexión independiente con las mismas opciones de PostgreSQL,
+y la cierran al terminar. Las respuestas y rutas de la API mantienen la compatibilidad
+con el frontend.

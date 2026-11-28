@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local design verification
+.taste-skill/*
+!.taste-skill/plan.md
+!.taste-skill/design-report.md

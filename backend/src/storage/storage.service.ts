@@ -10,16 +10,21 @@ import { createReadStream } from 'node:fs';
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { UploadedFile } from 'express-fileupload';
+import { ConfigService } from '@nestjs/config';
+import { MAX_UPLOAD_BYTES } from './upload.constants';
 
 @Injectable()
 export class StorageService {
   private readonly logger = new Logger(StorageService.name);
-  private readonly root = resolve(
-    process.env.UPLOAD_DIR ?? resolve(__dirname, '../../uploads'),
-  );
+  private readonly root: string;
+  constructor(config: ConfigService) {
+    this.root = resolve(
+      config.get<string>('UPLOAD_DIR') ?? resolve(__dirname, '../../uploads'),
+    );
+  }
 
   async save(lessonId: number, file: UploadedFile) {
-    if (file.truncated)
+    if (file.truncated || file.size > MAX_UPLOAD_BYTES)
       throw new PayloadTooLargeException('El archivo supera los 25 MB.');
     if (!file.size) throw new BadRequestException('El archivo está vacío.');
     const bytes = file.data;

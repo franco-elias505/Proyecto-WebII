@@ -9,7 +9,6 @@ import {
   FileQuestion,
   LockKeyhole,
   Play,
-  Sparkles,
 } from "lucide-react";
 import { useResource } from "../hooks/useResource";
 import { RemoteState, ErrorNotice } from "../components/RemoteState";
@@ -17,7 +16,7 @@ import { Badge, ProgressBar } from "../components/ui";
 import { FileList } from "../components/LessonFiles";
 import LessonVideo from "../components/LessonVideo";
 import QuizView from "../components/QuizView";
-import { api } from "../services/api";
+import { completeLesson } from "../services/LessonService";
 
 function Player({ lesson }) {
   const syllabus = useResource("/cursos/" + lesson.curso_id + "/lecciones");
@@ -28,14 +27,16 @@ function Player({ lesson }) {
   const next = available.find((item) => item.orden > lesson.orden);
   const complete = items.filter((item) => item.completada).length;
   const [completing, setCompleting] = useState(false);
+  const [completionError, setCompletionError] = useState(null);
 
   const handleComplete = async () => {
     try {
       setCompleting(true);
-      await api.post(`/lecciones/${lesson.id}/completar`);
+      setCompletionError(null);
+      await completeLesson(lesson.id);
       syllabus.reload();
     } catch (err) {
-      console.error(err);
+      setCompletionError(err);
     } finally {
       setCompleting(false);
     }
@@ -136,7 +137,11 @@ function Player({ lesson }) {
                 LECCIÓN {String(lesson.orden).padStart(2, "0")}
               </span>
               <Badge tone={current?.completada ? "green" : "indigo"}>
-                {current?.completada ? "Completada" : "Lectura"}
+                {current?.completada
+                  ? "Completada"
+                  : lesson.tipo === "cuestionario"
+                    ? "Cuestionario"
+                    : "Lectura"}
               </Badge>
             </div>
             <h1 className="text-2xl font-bold tracking-tight md:text-[28px]">
@@ -144,18 +149,19 @@ function Player({ lesson }) {
             </h1>
           </div>
           <div className="p-6 md:p-8">
+            <ErrorNotice error={completionError} />
             {lesson.tipo === "contenido" ? (
               <>
                 <LessonVideo lesson={lesson} />
                 <div className="mb-7 flex items-center gap-2 text-sm font-semibold">
                   <BookOpen size={17} className="text-indigo-500" />
-                  Exploremos la idea
+                  Contenido de la lección
                 </div>
                 <div className="prose-lesson">{lesson.contenido}</div>
                 {lesson.archivos?.length > 0 && (
                   <section className="mt-8 rounded-xl border border-slate-200 p-5">
                     <h2 className="mb-4 text-sm font-semibold">
-                      Material para acompañarte
+                      Archivos de la lección
                     </h2>
                     <FileList
                       key={lesson.id}
@@ -164,16 +170,6 @@ function Player({ lesson }) {
                     />
                   </section>
                 )}
-                <div className="mt-8 flex gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
-                  <Sparkles
-                    size={18}
-                    className="mt-0.5 shrink-0 text-indigo-500"
-                  />
-                  <p className="text-xs leading-6 text-indigo-800">
-                    Date tiempo para probar cada concepto y construir tus
-                    propios ejemplos.
-                  </p>
-                </div>
                 {!current?.completada && (
                   <div className="mt-6 flex justify-end">
                     <button
@@ -182,16 +178,15 @@ function Player({ lesson }) {
                       onClick={handleComplete}
                     >
                       <CheckCircle2 size={16} />
-                      {completing ? "Guardando..." : "Marcar como leída y avanzar"}
+                      {completing
+                        ? "Guardando..."
+                        : "Marcar como completada"}
                     </button>
                   </div>
                 )}
               </>
             ) : (
-              <QuizView
-                lesson={lesson}
-                onCompleted={() => syllabus.reload()}
-              />
+              <QuizView lesson={lesson} onCompleted={() => syllabus.reload()} />
             )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/40 p-5">

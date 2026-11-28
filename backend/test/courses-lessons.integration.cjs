@@ -180,6 +180,27 @@ async function main() {
       upload(Buffer.alloc(25 * 1024 * 1024 + 1)),
       413,
     );
+    const maxSizeVideo = Buffer.alloc(25 * 1024 * 1024);
+    maxSizeVideo.write('ftyp', 4);
+    const maxSizeFiles = await call(
+      'POST',
+      lessonPath + '/archivos',
+      owner,
+      upload(maxSizeVideo, 'video/mp4', 'limite.mp4'),
+      201,
+    );
+    const maxSizeFile = maxSizeFiles.find(
+      (file) => file.nombre_original === 'limite.mp4',
+    );
+    assert.equal(maxSizeFile.tamano, maxSizeVideo.length);
+    const maxSizePath = lessonPath + '/archivos/' + maxSizeFile.id;
+    const maxSizeDownload = await raw('GET', maxSizePath, owner);
+    assert.equal(maxSizeDownload.status, 200);
+    assert.equal(
+      (await maxSizeDownload.arrayBuffer()).byteLength,
+      maxSizeVideo.length,
+    );
+    await call('DELETE', maxSizePath, owner, undefined, 204);
     const files = await call(
       'POST',
       lessonPath + '/archivos',
@@ -270,13 +291,9 @@ async function main() {
     await call('PATCH', coursePath + '/estado', owner, { estado: 'archivado' });
     await call('GET', coursePath, null, undefined, 404);
     await call('GET', '/lecciones/' + first.id, student);
-    for (const path of [
-      '/users/me',
-      '/inscripciones/mias',
-      '/instructor/cursos/' + course.id + '/resumen',
-    ]) {
-      await call('GET', path, owner, undefined, 404);
-    }
+    await call('GET', '/users/me', owner);
+    await call('GET', '/inscripciones/mias', owner, undefined, 403);
+    await call('GET', '/instructor/cursos/' + course.id + '/resumen', owner);
     console.log(
       'RF-04 a RF-10 y RN-01/02/05/06/07/08 verificadas, incluidos uploads y descargas protegidas.',
     );

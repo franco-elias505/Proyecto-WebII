@@ -8,7 +8,7 @@ import {
   Mail,
   UserRound,
 } from "lucide-react";
-import { api } from "../services/api";
+import { registerUser } from "../services/AuthService";
 import AuthLayout from "../layouts/AuthLayout";
 import AuthField from "../components/AuthField";
 import { ErrorNotice } from "../components/RemoteState";
@@ -30,7 +30,7 @@ export default function RegisterPage() {
   async function submit(event) {
     event.preventDefault();
     const validation = {};
-    if (!form.nombre.trim()) validation.nombre = "Cuéntanos cómo te llamas.";
+    if (!form.nombre.trim()) validation.nombre = "Escribe tu nombre.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
       validation.email = "Escribe un correo válido.";
     if (Array.from(form.password).length < 8)
@@ -42,8 +42,8 @@ export default function RegisterPage() {
     setBusy(true);
     setError(null);
     try {
-      await api.post("/auth/register", form);
-      navigate("/login", { state: { registered: true } });
+      await registerUser(form);
+      navigate("/login", { replace: true, state: { registered: true } });
     } catch (error) {
       setError(error);
     } finally {
@@ -52,8 +52,8 @@ export default function RegisterPage() {
   }
   return (
     <AuthLayout
-      title="Da tu primer paso."
-      description="Crea tu cuenta y encuentra tu próxima posibilidad."
+      title="Crear cuenta"
+      description="Elige tu rol para aprender o publicar tus cursos."
       footer={
         <>
           ¿Ya tienes una cuenta?{" "}

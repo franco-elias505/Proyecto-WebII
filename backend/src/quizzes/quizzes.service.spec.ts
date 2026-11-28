@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CoursesService } from '../courses/courses.service';
 import { DatabaseRepository } from '../database/database.repository';
@@ -76,7 +76,9 @@ describe('QuizzesService', () => {
     (lessonsRepository.statuses as jest.Mock).mockResolvedValue([
       { id: 1, bloqueada: false },
     ]);
-    (inscriptionsRepository.findByStudentAndCourse as jest.Mock).mockResolvedValue({
+    (
+      inscriptionsRepository.findByStudentAndCourse as jest.Mock
+    ).mockResolvedValue({
       id: 5,
     });
     (repository.getProgress as jest.Mock).mockResolvedValue({
@@ -85,8 +87,8 @@ describe('QuizzesService', () => {
       completada: false,
     });
     (repository.findQuestionsWithAnswers as jest.Mock).mockResolvedValue([
-      { id: 101, indice_correcto: 1 },
-      { id: 102, indice_correcto: 0 },
+      { id: 101, indice_correcto: 1, opciones: ['A', 'B'] },
+      { id: 102, indice_correcto: 0, opciones: ['A', 'B'] },
     ]);
 
     const result = await service.submitQuiz(1, { id: 2, rol: 'estudiante' }, [

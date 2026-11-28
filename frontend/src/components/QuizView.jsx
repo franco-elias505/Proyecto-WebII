@@ -1,270 +1,216 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
-  AlertCircle,
   Award,
   CheckCircle2,
   FileQuestion,
-  HelpCircle,
   RotateCcw,
   Send,
   XCircle,
 } from "lucide-react";
-import { api } from "../services/api";
-import { Badge, ProgressBar } from "./ui";
+import { submitQuiz } from "../services/QuizService";
+import { useResource } from "../hooks/useResource";
+import { Badge } from "./ui";
+import { RemoteState, ErrorNotice } from "./RemoteState";
 
-export default function QuizView({ lesson, onCompleted }) {
-  const [loading, setLoading] = useState(true);
+function QuizForm({ lesson, data, reload, onCompleted }) {
+  const [answers, setAnswers] = useState({});
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [quizData, setQuizData] = useState(null);
-  const [selectedAnswers, setSelectedAnswers] = useState({});
-  const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
-
-  const fetchQuiz = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await api.get(`/lecciones/${lesson.id}/cuestionario`);
-      setQuizData(data);
-    } catch (err) {
-      setError(err.message || "Error al cargar las preguntas del cuestionario.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchQuiz();
-    setResult(null);
-    setSelectedAnswers({});
-  }, [lesson.id]);
-
-  const handleSelect = (questionId, optionIndex) => {
-    if (result?.aprobado) return;
-    setSelectedAnswers((prev) => ({
-      ...prev,
-      [questionId]: optionIndex,
-    }));
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!quizData?.preguntas?.length) return;
-
-    const respuestas = Object.entries(selectedAnswers).map(
-      ([pregunta_id, opcion_seleccionada]) => ({
-        pregunta_id: Number(pregunta_id),
-        opcion_seleccionada: Number(opcion_seleccionada),
-      }),
-    );
-
-    if (respuestas.length < quizData.preguntas.length) {
-      setError("Por favor responde todas las preguntas antes de enviar.");
+  const [retrying, setRetrying] = useState(false);
+  const progress = data.progreso;
+  const exhausted = progress.intentos_restantes === 0;
+  const showResult = result && !retrying;
+  const disabled = busy || exhausted || showResult;
+  async function submit(event) {
+    event.preventDefault();
+    if (data.preguntas.some((q) => answers[q.id] === undefined)) {
+      setError("Responde todas las preguntas antes de enviar.");
       return;
     }
-
+    setBusy(true);
+    setError(null);
     try {
-      setSubmitting(true);
-      setError(null);
-      const response = await api.post(
-        `/lecciones/${lesson.id}/cuestionario/responder`,
-        { respuestas },
+      const response = await submitQuiz(
+        lesson.id,
+        data.preguntas.map((q) => ({
+          pregunta_id: q.id,
+          opcion_seleccionada: answers[q.id],
+        })),
       );
       setResult(response);
-      if (response.completada && onCompleted) {
-        onCompleted();
-      }
-      // Refresh quiz state to update attempts and best grade
-      const updated = await api.get(`/lecciones/${lesson.id}/cuestionario`);
-      setQuizData(updated);
-    } catch (err) {
-      setError(err.message || "Error al calificar el cuestionario.");
+      setRetrying(false);
+      reload();
+      onCompleted?.();
+    } catch (error) {
+      setError(error);
+      reload();
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
-  };
-
-  if (loading) {
-    return (
-      <div className="space-y-4 py-8 text-center">
-        <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
-        <p className="text-sm text-slate-500">Cargando cuestionario...</p>
-      </div>
-    );
   }
-
-  if (error && !quizData) {
-    return (
-      <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-center text-sm text-rose-700">
-        <AlertCircle size={24} className="mx-auto mb-2 text-rose-500" />
-        <p className="font-semibold">{error}</p>
-        <button
-          onClick={fetchQuiz}
-          className="btn btn-secondary mt-4 inline-flex text-xs"
-        >
-          <RotateCcw size={14} />
-          Reintentar carga
-        </button>
-      </div>
-    );
+  function retry() {
+    setAnswers({});
+    setRetrying(true);
+    setError(null);
   }
-
-  const questions = quizData?.preguntas || [];
-  const progress = quizData?.progreso || {};
-  const minGrade = quizData?.leccion?.nota_minima ?? 70;
-  const totalQuestions = questions.length;
-  const answeredCount = Object.keys(selectedAnswers).length;
-  const isOutOfAttempts = progress.intentos >= 3 && !progress.completada;
-
+  const grade = showResult ? result.nota : progress.mejor_nota;
+  const passed = showResult ? result.aprobado : progress.aprobada;
   return (
-    <div className="space-y-8">
-      {/* Quiz Header & Status */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-5">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
         <div>
-          <div className="flex items-center gap-2">
-            <FileQuestion size={18} className="text-indigo-600" />
-            <h3 className="font-bold text-slate-900">Evaluación de la lección</h3>
-          </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Nota mínima requerida: <strong>{minGrade} / 100</strong>. Tienes hasta 3 intentos.
+          <h3 className="flex items-center gap-2 font-bold">
+            <FileQuestion size={18} />
+            Pon a prueba lo aprendido
+          </h3>
+          <p className="mt-2 text-xs text-slate-500">
+            Nota mínima: {data.leccion.nota_minima}/100 · Máximo 3 intentos
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <Badge tone={progress.completada ? "green" : "indigo"}>
-            {progress.completada ? "Aprobado" : `Intento ${progress.intentos} de 3`}
-          </Badge>
-          {progress.mejor_nota !== null && (
-            <span className="text-xs font-semibold text-slate-600">
-              Mejor nota: {progress.mejor_nota}/100
-            </span>
-          )}
-        </div>
+        <Badge tone={exhausted ? "amber" : "indigo"}>
+          {exhausted
+            ? "3 de 3 intentos utilizados"
+            : `Intento ${Math.min(3, progress.intentos + 1)} de 3`}
+        </Badge>
       </div>
-
-      {/* Result Alert if just submitted */}
-      {result && (
-        <div
-          className={`rounded-2xl border p-6 text-sm ${
-            result.aprobado
+      <ErrorNotice error={error} />
+      {grade !== null && (
+        <section
+          aria-live="polite"
+          className={
+            "rounded-2xl border p-5 " +
+            (passed
               ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-              : "border-rose-200 bg-rose-50 text-rose-900"
-          }`}
+              : "border-rose-200 bg-rose-50 text-rose-900")
+          }
         >
           <div className="flex items-start gap-4">
-            {result.aprobado ? (
-              <CheckCircle2 size={24} className="mt-0.5 shrink-0 text-emerald-600" />
+            {passed ? (
+              <CheckCircle2 size={28} className="shrink-0" />
             ) : (
-              <XCircle size={24} className="mt-0.5 shrink-0 text-rose-600" />
+              <XCircle size={28} className="shrink-0" />
             )}
-            <div className="flex-1">
-              <h4 className="text-base font-bold">
-                {result.aprobado
-                  ? "¡Felicitaciones! Has aprobado el cuestionario"
-                  : "No has alcanzado la nota mínima requerida"}
-              </h4>
-              <p className="mt-1 text-xs leading-5">
-                Obtuviste <strong>{result.nota}/100</strong> ({result.respuestas_correctas} de{" "}
-                {result.total_preguntas} respuestas correctas).
-                {result.aprobado
-                  ? " Ya puedes continuar con la siguiente lección."
-                  : result.intentos_restantes > 0
-                    ? ` Te quedan ${result.intentos_restantes} intento(s) disponible(s). Puedes volver a intentarlo.`
-                    : " Has utilizado todos tus intentos permitidos."}
+            <div>
+              <p className="text-xs font-semibold">
+                {showResult
+                  ? "RESULTADO DEL INTENTO"
+                  : "MEJOR RESULTADO GUARDADO"}
+              </p>
+              <p className="mt-2 text-4xl font-bold">
+                {grade}
+                <span className="text-lg font-normal opacity-60"> / 100</span>
+              </p>
+              <p className="mt-2 font-semibold">
+                {passed ? "Aprobado" : "Reprobado"}
               </p>
             </div>
           </div>
-        </div>
-      )}
-
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700">
-          {error}
-        </div>
-      )}
-
-      {/* Questions list */}
-      {questions.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          <HelpCircle size={24} className="mx-auto mb-2 text-slate-400" />
-          Este cuestionario aún no tiene preguntas publicadas.
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {questions.map((q, idx) => (
-            <div
-              key={q.id}
-              className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+          <div className="mt-5 grid gap-3 border-t border-current/10 pt-4 text-sm sm:grid-cols-2">
+            <p className="flex items-center gap-2">
+              <Award size={16} />
+              Mejor nota: {progress.mejor_nota ?? result?.mejor_nota}/100
+            </p>
+            <p>Intentos restantes: {progress.intentos_restantes}</p>
+          </div>
+          {progress.aprobada && (
+            <p className="mt-3 text-xs leading-6">
+              La aprobación está guardada. Puedes continuar con la siguiente
+              lección desde la navegación del curso.
+            </p>
+          )}
+          {showResult && !exhausted && (
+            <button
+              className="btn btn-outline-secondary mt-4"
+              type="button"
+              onClick={retry}
             >
-              <div className="mb-4 flex items-center justify-between">
-                <span className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
-                  Pregunta {idx + 1} de {totalQuestions}
-                </span>
-                {selectedAnswers[q.id] !== undefined && (
-                  <span className="text-xs font-medium text-indigo-600">
-                    Respondida
-                  </span>
-                )}
-              </div>
-              <h4 className="text-base font-bold text-slate-900 leading-snug">
-                {q.enunciado}
-              </h4>
-              <div className="mt-4 space-y-2.5">
-                {q.opciones.map((opcion, optIdx) => {
-                  const isSelected = selectedAnswers[q.id] === optIdx;
-                  return (
+              <RotateCcw size={15} />
+              {passed ? "Mejorar mi nota" : "Reintentar cuestionario"}
+            </button>
+          )}
+        </section>
+      )}
+      {!data.preguntas.length ? (
+        <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500">
+          Este cuestionario todavía no tiene preguntas. El instructor debe
+          agregar al menos una para poder rendirlo.
+        </p>
+      ) : (
+        <form onSubmit={submit} className="space-y-5">
+          <fieldset disabled={disabled} className="space-y-5">
+            {data.preguntas.map((q, index) => (
+              <div
+                key={q.id}
+                className="rounded-xl border border-slate-200 p-5"
+              >
+                <h4 className="text-sm font-semibold leading-6">
+                  {index + 1}. {q.enunciado}
+                </h4>
+                <div className="mt-4 space-y-2">
+                  {q.opciones.map((option, i) => (
                     <label
-                      key={optIdx}
-                      className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-sm transition ${
-                        isSelected
-                          ? "border-indigo-600 bg-indigo-50/50 text-indigo-950 font-medium"
-                          : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50/50"
-                      }`}
+                      key={i}
+                      className={
+                        "flex items-start gap-3 rounded-xl border p-3 text-sm leading-6 transition-colors " +
+                        (answers[q.id] === i
+                          ? "border-indigo-500 bg-indigo-50 text-indigo-900"
+                          : "border-slate-200 text-slate-600")
+                      }
                     >
                       <input
+                        className="mt-1 size-4 shrink-0 accent-indigo-600"
                         type="radio"
-                        name={`question-${q.id}`}
-                        value={optIdx}
-                        checked={isSelected}
-                        onChange={() => handleSelect(q.id, optIdx)}
-                        disabled={submitting || isOutOfAttempts}
-                        className="size-4 text-indigo-600 accent-indigo-600"
+                        name={"question-" + q.id}
+                        checked={answers[q.id] === i}
+                        onChange={() => setAnswers({ ...answers, [q.id]: i })}
+                        required
                       />
-                      <span>{opcion}</span>
+                      <span className="break-words">{option}</span>
                     </label>
-                  );
-                })}
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
-
-          {/* Submission footer */}
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <span className="text-xs text-slate-500">
-              {answeredCount} de {totalQuestions} respondidas
-            </span>
+            ))}
+          </fieldset>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-slate-500">
+              {Object.keys(answers).length} de {data.preguntas.length}{" "}
+              respondidas
+            </p>
             <button
-              type="submit"
               disabled={
-                submitting ||
-                answeredCount < totalQuestions ||
-                isOutOfAttempts
+                disabled ||
+                Object.keys(answers).length !== data.preguntas.length
               }
-              className="btn btn-primary cursor-pointer disabled:opacity-50"
+              className="btn btn-primary"
             >
-              {submitting ? (
-                "Calificando..."
-              ) : isOutOfAttempts ? (
-                "Intentos agotados"
-              ) : (
-                <>
-                  <Send size={15} />
-                  Enviar respuestas
-                </>
-              )}
+              <Send size={16} />
+              {busy
+                ? "Calificando…"
+                : exhausted
+                  ? "Intentos agotados"
+                  : "Enviar respuestas"}
             </button>
           </div>
         </form>
       )}
     </div>
+  );
+}
+export default function QuizView({ lesson, onCompleted }) {
+  const quiz = useResource("/lecciones/" + lesson.id + "/cuestionario");
+  return (
+    <RemoteState resource={quiz}>
+      {quiz.data && (
+        <QuizForm
+          key={lesson.id}
+          lesson={lesson}
+          data={quiz.data}
+          reload={quiz.reload}
+          onCompleted={onCompleted}
+        />
+      )}
+    </RemoteState>
   );
 }

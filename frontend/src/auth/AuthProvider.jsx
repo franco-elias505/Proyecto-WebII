@@ -1,26 +1,22 @@
 import { useEffect, useState } from "react";
 import { SessionContext } from "./session-context";
-
-function initialUser() {
-  try {
-    return localStorage.getItem("accessToken")
-      ? JSON.parse(localStorage.getItem("usuario"))
-      : null;
-  } catch {
-    return null;
-  }
-}
+import {
+  getToken,
+  getUser,
+  setSession,
+  setUser as saveUser,
+  removeToken,
+} from "../services/TokenService";
 
 export default function AuthProvider({ children }) {
-  const [user, setUser] = useState(initialUser);
+  const [user, setUser] = useState(getUser);
   function logout() {
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("usuario");
+    removeToken();
     setUser(null);
   }
   useEffect(() => {
     const expire = () => setUser(null);
-    const synchronize = () => setUser(initialUser());
+    const synchronize = () => setUser(getUser());
     window.addEventListener("session-expired", expire);
     window.addEventListener("storage", synchronize);
     return () => {
@@ -29,12 +25,29 @@ export default function AuthProvider({ children }) {
     };
   }, []);
   function login(data) {
-    localStorage.setItem("accessToken", data.accessToken);
-    localStorage.setItem("usuario", JSON.stringify(data.usuario));
+    setSession(data);
     setUser(data.usuario);
   }
+  function updateUser(profile) {
+    const updated = {
+      id: profile.id,
+      nombre: profile.nombre,
+      email: profile.email,
+      rol: profile.rol,
+    };
+    saveUser(updated);
+    setUser(updated);
+  }
   return (
-    <SessionContext.Provider value={{ user, login, logout }}>
+    <SessionContext.Provider
+      value={{
+        user,
+        token: user ? getToken() : null,
+        login,
+        logout,
+        updateUser,
+      }}
+    >
       {children}
     </SessionContext.Provider>
   );

@@ -3,7 +3,7 @@ import type { Transaction } from 'sequelize';
 import { sequelize } from '../config/db.config';
 import { DatabaseRepository } from '../database/database.repository';
 
-const db = new DatabaseRepository();
+const db = new DatabaseRepository(sequelize);
 const testPassword = 'MiniAula123!';
 const accounts = [
   {

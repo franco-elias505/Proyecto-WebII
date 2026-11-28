@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, LockKeyhole, Mail } from "lucide-react";
-import { api } from "../services/api";
+import { loginUser } from "../services/AuthService";
+import { getReturnPath } from "../routes/paths";
 import { useAuth } from "../hooks/useAuth";
 import AuthLayout from "../layouts/AuthLayout";
 import AuthField from "../components/AuthField";
@@ -32,14 +33,11 @@ export default function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      const data = await api.post("/auth/login", form);
+      const data = await loginUser(form);
       login(data);
-      navigate(
-        location.state?.from ||
-          (data.usuario.rol === "instructor"
-            ? "/instructor/cursos"
-            : "/cursos"),
-      );
+      navigate(getReturnPath(location.state?.from, data.usuario.rol), {
+        replace: true,
+      });
     } catch (error) {
       setError(error);
     } finally {
@@ -48,8 +46,8 @@ export default function LoginPage() {
   }
   return (
     <AuthLayout
-      title="Qué bueno verte de nuevo."
-      description="Tu siguiente lección te está esperando."
+      title="Iniciar sesión"
+      description="Accede a tus cursos y continúa tu aprendizaje."
       footer={
         <>
           ¿Primera vez por aquí?{" "}

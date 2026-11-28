@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
-import { Trim } from '../common/request.dto';
+import { Trim } from '../../common/request.dto';
 
 export class CourseDto {
   @ApiProperty({ example: 'Introducción a PostgreSQL' })

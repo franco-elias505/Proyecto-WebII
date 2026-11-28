@@ -1,12 +1,16 @@
+import { InjectModel } from '@nestjs/sequelize';
+import { LessonEntity } from './entities/lesson.entity';
 import { Injectable } from '@nestjs/common';
 import type { Transaction } from 'sequelize';
 import { DatabaseRepository } from '../database/database.repository';
-import type { Lesson } from '../courses/courses.repository';
-import { LessonDto } from './lessons.dto';
+import { LessonDto } from './dto/lessons.dto';
 
 @Injectable()
 export class LessonsRepository {
-  constructor(private readonly db: DatabaseRepository) {}
+  constructor(
+    private readonly db: DatabaseRepository,
+    @InjectModel(LessonEntity) private readonly lessons: typeof LessonEntity,
+  ) {}
 
   async isEnrolled(
     courseId: number,
@@ -102,51 +106,40 @@ export class LessonsRepository {
   }
 
   async create(courseId: number, data: LessonDto, transaction: Transaction) {
-    const [lesson] = await this.db.select<Lesson>(
-      `WITH creada AS (
-         INSERT INTO lecciones (curso_id, titulo, tipo, contenido, video_url, nota_minima, orden)
-         SELECT $courseId, $titulo, $tipo, $contenido, $videoUrl, $notaMinima,
-           COALESCE(max(orden), 0) + 1 FROM lecciones WHERE curso_id = $courseId
-         RETURNING *
-       ) SELECT * FROM creada`,
+    const previous = await this.lessons.max<number, LessonEntity>('orden', {
+      where: { curso_id: courseId },
+      transaction,
+    });
+    const lesson = await this.lessons.create(
       {
-        courseId,
+        curso_id: courseId,
         titulo: data.titulo,
         tipo: data.tipo,
         contenido: data.contenido ?? null,
-        videoUrl: data.videoUrl ?? null,
-        notaMinima: data.notaMinima ?? null,
+        video_url: data.videoUrl ?? null,
+        nota_minima: data.notaMinima?.toString() ?? null,
+        orden: Number(previous ?? 0) + 1,
       },
-      transaction,
+      { transaction },
     );
-    return lesson;
+    return lesson.get({ plain: true });
   }
 
   async update(id: number, data: LessonDto, transaction: Transaction) {
-    const [lesson] = await this.db.select<Lesson>(
-      `WITH actualizada AS (
-         UPDATE lecciones SET titulo = $titulo, contenido = $contenido,
-           video_url = $videoUrl, nota_minima = $notaMinima
-         WHERE id = $id RETURNING *
-       ) SELECT * FROM actualizada`,
+    const [, lessons] = await this.lessons.update(
       {
-        id,
         titulo: data.titulo,
         contenido: data.contenido ?? null,
-        videoUrl: data.videoUrl ?? null,
-        notaMinima: data.notaMinima ?? null,
+        video_url: data.videoUrl ?? null,
+        nota_minima: data.notaMinima?.toString() ?? null,
       },
-      transaction,
+      { where: { id }, transaction, returning: true },
     );
-    return lesson;
+    return lessons[0].get({ plain: true });
   }
 
-  remove(id: number, transaction: Transaction) {
-    return this.db.execute(
-      'DELETE FROM lecciones WHERE id = $id',
-      { id },
-      transaction,
-    );
+  async remove(id: number, transaction: Transaction) {
+    await this.lessons.destroy({ where: { id }, transaction });
   }
 
   async reorder(courseId: number, ids: number[], transaction: Transaction) {

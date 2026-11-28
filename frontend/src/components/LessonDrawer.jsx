@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { FileText, X } from "lucide-react";
+import QuestionEditor from "./QuestionEditor";
 import LessonForm from "./LessonForm";
 import LessonFiles from "./LessonFiles";
 import { Badge } from "./ui";
@@ -60,10 +61,10 @@ export default function LessonDrawer({ lesson, courseId, onSaved, onClose }) {
           </span>
           <div className="flex-1">
             <h2 id="drawer-title" className="font-semibold">
-              {lesson ? "Diseña esta lección" : "Una nueva idea para compartir"}
+              {lesson ? "Editar lección" : "Crear lección"}
             </h2>
             <p className="mt-1 text-xs text-slate-400">
-              Un paso más en el camino de tus estudiantes.
+              Configura el contenido y los materiales de la lección.
             </p>
           </div>
           <button
@@ -87,6 +88,9 @@ export default function LessonDrawer({ lesson, courseId, onSaved, onClose }) {
             onSaved={onSaved}
             onCancel={onClose}
           />
+          {lesson?.tipo === "cuestionario" && (
+            <QuestionEditor key={lesson.id} lessonId={lesson.id} />
+          )}
           {lesson?.tipo === "contenido" && (
             <div className="mt-7">
               <LessonFiles lessonId={lesson.id} />

@@ -18,7 +18,14 @@ import {
   Trash2,
 } from "lucide-react";
 import { useResource } from "../hooks/useResource";
-import { api } from "../services/api";
+import {
+  createCourse,
+  updateCourse,
+  changeCourseState,
+  deleteCourse,
+  reorderLessons,
+} from "../services/CourseService";
+import { deleteLesson } from "../services/LessonService";
 import { ErrorNotice, RemoteState } from "../components/RemoteState";
 import { Badge, CourseStatus, EmptyState } from "../components/ui";
 import LessonDrawer from "../components/LessonDrawer";
@@ -56,8 +63,8 @@ function Editor({ course, reload }) {
     }
     action(async () => {
       const result = course
-        ? await api.put("/cursos/" + course.id, body)
-        : await api.post("/cursos", body);
+        ? await updateCourse(course.id, body)
+        : await createCourse(body);
       if (!course)
         navigate("/instructor/cursos/" + result.id + "/editar", {
           replace: true,
@@ -70,7 +77,7 @@ function Editor({ course, reload }) {
   }
   function state(estado) {
     action(async () => {
-      await api.patch("/cursos/" + course.id + "/estado", { estado });
+      await changeCourseState(course.id, estado);
       reload();
       setNotice("El curso está " + estado + ".");
     });
@@ -81,16 +88,14 @@ function Editor({ course, reload }) {
     ids[index + delta] = ids[index];
     ids[index] = other;
     action(async () => {
-      await api.patch("/cursos/" + course.id + "/lecciones/orden", {
-        lecciones: ids,
-      });
+      await reorderLessons(course.id, ids);
       reload();
     });
   }
   function removeLesson(lesson) {
     if (window.confirm("¿Eliminar esta lección y sus adjuntos?"))
       action(async () => {
-        await api.delete("/lecciones/" + lesson.id);
+        await deleteLesson(lesson.id);
         reload();
       });
   }
@@ -101,7 +106,7 @@ function Editor({ course, reload }) {
       )
     )
       action(async () => {
-        await api.delete("/cursos/" + course.id);
+        await deleteCourse(course.id);
         navigate("/instructor/cursos");
       });
   }
@@ -119,7 +124,7 @@ function Editor({ course, reload }) {
           <p className="eyebrow">DA FORMA A LO QUE SABES</p>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="page-title">
-              {course ? "Editor de curso" : "Tu próxima gran idea"}
+              {course ? "Editor de curso" : "Crear curso"}
             </h1>
             {course && <CourseStatus state={course.estado} />}
           </div>
@@ -164,9 +169,9 @@ function Editor({ course, reload }) {
         <div>
           <section className="panel">
             <div className="mb-6 border-b border-slate-100 pb-5">
-              <h2 className="text-lg font-bold">Primero, los fundamentos.</h2>
+              <h2 className="text-lg font-bold">Información del curso</h2>
               <p className="mt-1 text-xs leading-6 text-slate-400">
-                Una buena presentación invita a dar el primer paso.
+                Completa los datos que se mostrarán en el catálogo.
               </p>
             </div>
             <form id="course-editor" onSubmit={save}>
@@ -256,11 +261,11 @@ function Editor({ course, reload }) {
               />
               <div>
                 <h3 className="text-sm font-semibold text-indigo-900">
-                  Pequeño, claro y memorable.
+                  Antes de publicar
                 </h3>
                 <p className="mt-2 text-xs leading-6 text-indigo-800/70">
-                  Cada lección funciona mejor con una idea central. Empieza con
-                  lo esencial y construye desde ahí.
+                  Añade al menos una lección y revisa su contenido antes de
+                  publicar el curso en el catálogo.
                 </p>
               </div>
             </div>
@@ -293,7 +298,7 @@ function Editor({ course, reload }) {
             <div>
               <h2 className="text-lg font-bold">El camino de aprendizaje</h2>
               <p className="mt-1 text-xs text-slate-400">
-                {course?.lecciones.length || 0} lecciones · Una idea a la vez
+                {course?.lecciones.length || 0} lecciones en el temario
               </p>
             </div>
             <span className="rounded-lg bg-slate-50 p-2 text-slate-400">
@@ -303,7 +308,7 @@ function Editor({ course, reload }) {
           {!course ? (
             <div className="p-5">
               <EmptyState
-                title="Todo empieza con una idea"
+                title="Crea el curso primero"
                 description="Guarda los datos del curso para comenzar a construir las lecciones."
               />
             </div>

@@ -7,7 +7,7 @@ import {
 import type { Transaction } from 'sequelize';
 import { DatabaseRepository } from '../database/database.repository';
 import { CatalogDto } from '../common/request.dto';
-import { CourseDto } from './courses.dto';
+import { CourseDto } from './dto/courses.dto';
 import { Course, CoursesRepository, Lesson } from './courses.repository';
 import { StorageService } from '../storage/storage.service';
 
@@ -105,7 +105,7 @@ export class CoursesService {
     );
   }
 
-  state(id: number, ownerId: number, estado: string) {
+  state(id: number, ownerId: number, estado: 'publicado' | 'archivado') {
     return this.withOwner(id, ownerId, async (_course, transaction) => {
       if (
         estado === 'publicado' &&

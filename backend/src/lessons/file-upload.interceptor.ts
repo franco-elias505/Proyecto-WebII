@@ -8,6 +8,7 @@ import {
 import fileUpload from 'express-fileupload';
 import type { Request, Response } from 'express';
 import { from, switchMap } from 'rxjs';
+import { MAX_UPLOAD_BYTES } from '../storage/upload.constants';
 
 @Injectable()
 export class FileUploadInterceptor implements NestInterceptor {
@@ -16,7 +17,9 @@ export class FileUploadInterceptor implements NestInterceptor {
     const parse = new Promise<void>((accept, reject) => {
       fileUpload({
         limits: {
-          fileSize: 25 * 1024 * 1024,
+          // Busboy marks files truncated when they reach its limit exactly.
+          // StorageService applies the inclusive 25 MB limit after parsing.
+          fileSize: MAX_UPLOAD_BYTES + 1,
           files: 2,
           fields: 1,
           fieldSize: 1024,

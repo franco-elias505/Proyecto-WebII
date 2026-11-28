@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
+import { Trim } from '../../common/request.dto';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -17,8 +18,10 @@ import {
 export class CreateQuestionDto {
   @ApiProperty({
     description: 'Enunciado o pregunta',
-    example: '¿Cuál es la palabra clave para declarar una constante en JavaScript?',
+    example:
+      '¿Cuál es la palabra clave para declarar una constante en JavaScript?',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty({ message: 'El enunciado de la pregunta no puede estar vacío.' })
   @MaxLength(1000)
@@ -30,9 +33,18 @@ export class CreateQuestionDto {
   })
   @IsArray()
   @ArrayNotEmpty()
-  @ArrayMinSize(2, { message: 'Debe proporcionar al menos 2 opciones de respuesta.' })
+  @ArrayMinSize(2, {
+    message: 'Debe proporcionar al menos 2 opciones de respuesta.',
+  })
   @ArrayMaxSize(10, { message: 'No puede haber más de 10 opciones.' })
+  @Transform(({ value }: { value: unknown }) =>
+    Array.isArray(value)
+      ? value.map((v: unknown) => (typeof v === 'string' ? v.trim() : v))
+      : value,
+  )
   @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  @MaxLength(1000, { each: true })
   opciones: string[];
 
   @ApiProperty({
@@ -53,7 +65,10 @@ export class AnswerItemDto {
   @Min(1)
   pregunta_id: number;
 
-  @ApiProperty({ description: 'Índice de la opción elegida por el estudiante', example: 0 })
+  @ApiProperty({
+    description: 'Índice de la opción elegida por el estudiante',
+    example: 0,
+  })
   @IsInt()
   @Min(0)
   opcion_seleccionada: number;
@@ -65,6 +80,7 @@ export class SubmitQuizDto {
     type: [AnswerItemDto],
   })
   @IsArray()
+  @ArrayMaxSize(1000)
   @ArrayNotEmpty({ message: 'Debes enviar al menos una respuesta.' })
   @ValidateNested({ each: true })
   @Type(() => AnswerItemDto)

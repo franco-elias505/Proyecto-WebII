@@ -13,7 +13,11 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthGuard, CurrentUser, Roles } from '../auth/auth.guard';
 import type { SessionUser } from '../auth/auth.guard';
 import { IdParams } from '../common/request.dto';
-import { CreateQuestionDto, SubmitQuizDto, UpdateQuestionDto } from './quizzes.dto';
+import {
+  CreateQuestionDto,
+  SubmitQuizDto,
+  UpdateQuestionDto,
+} from './dto/quizzes.dto';
 import { QuizzesService } from './quizzes.service';
 
 @ApiTags('Cuestionarios')
@@ -24,15 +28,13 @@ export class QuizzesController {
   constructor(private readonly quizzesService: QuizzesService) {}
 
   @Get('lecciones/:id/cuestionario')
-  @Roles('estudiante', 'instructor')
-  getQuiz(
-    @Param() { id }: IdParams,
-    @CurrentUser() user: SessionUser,
-  ) {
+  @Roles('estudiante')
+  getQuiz(@Param() { id }: IdParams, @CurrentUser() user: SessionUser) {
     return this.quizzesService.getQuizForStudent(id, user);
   }
 
-  @Post('lecciones/:id/cuestionario/responder')
+  @Post(['lecciones/:id/cuestionario/responder', 'lecciones/:id/intentos'])
+  @HttpCode(200)
   @Roles('estudiante')
   submitQuiz(
     @Param() { id }: IdParams,
@@ -44,10 +46,7 @@ export class QuizzesController {
 
   @Get('lecciones/:id/preguntas')
   @Roles('instructor')
-  listQuestions(
-    @Param() { id }: IdParams,
-    @CurrentUser() user: SessionUser,
-  ) {
+  listQuestions(@Param() { id }: IdParams, @CurrentUser() user: SessionUser) {
     return this.quizzesService.listQuestionsForInstructor(id, user);
   }
 
@@ -74,10 +73,7 @@ export class QuizzesController {
   @Delete('preguntas/:id')
   @Roles('instructor')
   @HttpCode(200)
-  deleteQuestion(
-    @Param() { id }: IdParams,
-    @CurrentUser() user: SessionUser,
-  ) {
+  deleteQuestion(@Param() { id }: IdParams, @CurrentUser() user: SessionUser) {
     return this.quizzesService.deleteQuestion(id, user);
   }
 }

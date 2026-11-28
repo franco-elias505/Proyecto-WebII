@@ -1,16 +1,30 @@
-# React + Vite
+# MiniAula · Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React con JavaScript, Vite, React Router, Tailwind CSS y Lucide. El catálogo, las inscripciones, el progreso y los resultados consumen la API real; no hay modo demo.
 
-Currently, two official plugins are available:
+## Desarrollo
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```sh
+npm ci
+npm run dev
+```
 
-## React Compiler
+Configura `VITE_API_URL` siguiendo `.env.example`. Con Docker Compose, la aplicación se sirve en http://localhost:8080 y Nginx envía las llamadas `/api` al backend.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```sh
+npm run lint
+npm test
+npm run build
+```
 
-## Expanding the ESLint configuration
+## Interfaz
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- `src/styles/Design.css`: colores, tipografía, espacios, controles y adaptación móvil. La identidad conserva índigo, slate y los colores de estado del proyecto.
+- `src/components/ui.jsx`: portadas por categoría, tarjetas, progreso, cabeceras y paginación.
+- `src/components/CatalogHero.jsx`: curso destacado y temario obtenidos de la API; estados de carga y ausencia de datos.
+- `src/components/Navbar.jsx`: navegación según el rol, menú de usuario y navegación móvil.
+- `src/layouts/`: estructura general y formularios de autenticación.
+- `src/components/TasteMotion.jsx`: integra los módulos de movimiento locales y limpia sus efectos al cambiar de ruta. Las preferencias de movimiento reducido se respetan.
+- `public/taste/`: módulos originales de movimiento de design-taste-frontend, sin modificaciones. Las fuentes Chivo y Chivo Mono se sirven localmente; sus licencias están en esta carpeta.
+
+Las rutas están en `src/routes/RouterConfig.jsx`; las peticiones se separan por dominio en `src/services/`. Mantén las vistas de edición y estudio compactas: los formularios y listas crecen según los datos disponibles.

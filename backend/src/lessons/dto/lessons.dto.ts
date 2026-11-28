@@ -16,7 +16,7 @@ import {
   ValidateIf,
   IsUUID,
 } from 'class-validator';
-import { Trim, IdParams } from '../common/request.dto';
+import { Trim, IdParams } from '../../common/request.dto';
 
 export class FileParams extends IdParams {
   @ApiProperty({ format: 'uuid' })

@@ -23,9 +23,9 @@ import {
 } from '../auth/auth.guard';
 import type { SessionUser } from '../auth/auth.guard';
 import { IdParams } from '../common/request.dto';
-import { LessonDto, LessonOrderDto } from './lessons.dto';
+import { LessonDto, LessonOrderDto } from './dto/lessons.dto';
 import { LessonsService } from './lessons.service';
-import { FileParams } from './lessons.dto';
+import { FileParams } from './dto/lessons.dto';
 import { FileUploadInterceptor } from './file-upload.interceptor';
 import type { Request, Response } from 'express';
 

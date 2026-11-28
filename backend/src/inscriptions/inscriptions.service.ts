@@ -17,25 +17,25 @@ export class InscriptionsService {
   ) {}
 
   async enroll(courseId: number, studentId: number) {
-    const course = await this.coursesRepository.find(courseId);
-    if (!course) {
-      throw new NotFoundException('Curso no encontrado.');
-    }
-    if (course.estado !== 'publicado') {
-      throw new ForbiddenException(
-        'Solo puedes inscribirte en cursos publicados.',
-      );
-    }
-
-    const existing = await this.repository.findByStudentAndCourse(
-      studentId,
-      courseId,
-    );
-    if (existing) {
-      throw new ConflictException('Ya estás inscrito en este curso.');
-    }
-
     return this.db.transaction(async (transaction) => {
+      const course = await this.coursesRepository.find(
+        courseId,
+        transaction,
+        true,
+      );
+      if (!course) throw new NotFoundException('Curso no encontrado.');
+      if (course.estado !== 'publicado') {
+        throw new ForbiddenException(
+          'Solo puedes inscribirte en cursos publicados.',
+        );
+      }
+      const existing = await this.repository.findByStudentAndCourse(
+        studentId,
+        courseId,
+        transaction,
+      );
+      if (existing)
+        throw new ConflictException('Ya estás inscrito en este curso.');
       const enrollment = await this.repository.create(
         studentId,
         courseId,
@@ -71,7 +71,19 @@ export class InscriptionsService {
     if (!enrollment || enrollment.estudiante_id !== studentId) {
       throw new NotFoundException('Inscripción no encontrada.');
     }
-    await this.repository.delete(enrollmentId, studentId);
-    return { message: 'Inscripción cancelada con éxito.' };
+    return this.db.transaction(async (transaction) => {
+      await this.coursesRepository.find(enrollment.curso_id, transaction, true);
+      const [attempts] = await this.db.select<{ existe: boolean }>(
+        'SELECT EXISTS(SELECT 1 FROM progreso WHERE inscripcion_id=$id AND intentos>0) AS existe',
+        { id: enrollmentId },
+        transaction,
+      );
+      if (attempts.existe)
+        throw new ConflictException(
+          'No puedes cancelar una inscripción con intentos de cuestionario registrados.',
+        );
+      await this.repository.delete(enrollmentId, studentId, transaction);
+      return { message: 'Inscripción cancelada con éxito.' };
+    });
   }
 }

@@ -9,7 +9,7 @@ import type { Transaction } from 'sequelize';
 import { CoursesRepository, Lesson } from '../courses/courses.repository';
 import { CoursesService } from '../courses/courses.service';
 import { DatabaseRepository } from '../database/database.repository';
-import { LessonDto } from './lessons.dto';
+import { LessonDto } from './dto/lessons.dto';
 import { LessonsRepository } from './lessons.repository';
 import type { SessionUser } from '../auth/auth.guard';
 import type { Request } from 'express';
